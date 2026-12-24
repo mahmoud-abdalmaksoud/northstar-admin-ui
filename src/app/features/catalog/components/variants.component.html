@@ -1,0 +1,283 @@
+<section id="variants" class="panel section" aria-labelledby="variants-title">
+  <div class="panel-heading">
+    <div>
+      <h2 id="variants-title">Variants & inventory</h2>
+      <p>Manage sizes, colors, availability, and stock.</p>
+    </div>
+    @if (session.scope() === 'admin') {
+      <button
+        type="button"
+        class="button secondary small"
+        [disabled]="session.blocked()"
+        (click)="edit(null)"
+      >
+        Add variant
+      </button>
+    }
+  </div>
+  <ul class="item-list">
+    @for (variant of product().variants; track variant.id) {
+      <li class="item-row">
+        <div class="item-top">
+          <div>
+            <h3>{{ variant.size }} / {{ variant.color }}</h3>
+            <span class="muted">{{ variant.variantSKU }}</span>
+          </div>
+          <span class="badge" [class.active]="variant.isActive">{{
+            variant.isActive ? 'Active' : 'Inactive'
+          }}</span>
+        </div>
+        <div class="item-meta">
+          <span
+            ><strong>{{ variant.stockQuantity | number }}</strong> in stock</span
+          ><span
+            >Price:
+            {{
+              variant.priceOverride ?? product().discountPrice ?? product().basePrice
+                | number: '1.2-2'
+            }}{{ variant.priceOverride !== null ? ' (override)' : '' }}</span
+          ><span>{{ variant.imageIds.length }} assigned images</span>
+        </div>
+        @if (session.scope() === 'admin') {
+          <div class="actions">
+            <button
+              type="button"
+              class="button secondary small"
+              [disabled]="session.blocked()"
+              (click)="edit(variant)"
+            >
+              Edit <span class="sr-only">{{ variant.variantSKU }}</span></button
+            ><button
+              type="button"
+              class="button secondary small"
+              [disabled]="session.blocked()"
+              (click)="openStock(variant)"
+            >
+              Adjust stock <span class="sr-only">{{ variant.variantSKU }}</span></button
+            ><button
+              type="button"
+              class="button secondary small"
+              [disabled]="session.blocked()"
+              (click)="openImages(variant)"
+            >
+              Assign images <span class="sr-only">{{ variant.variantSKU }}</span></button
+            ><button
+              type="button"
+              class="text-button"
+              [disabled]="session.blocked()"
+              (click)="status(variant)"
+            >
+              {{ variant.isActive ? 'Deactivate' : 'Activate'
+              }}<span class="sr-only"> {{ variant.variantSKU }}</span></button
+            ><button
+              type="button"
+              class="button danger-outline small"
+              [disabled]="session.blocked()"
+              (click)="remove(variant)"
+            >
+              Remove <span class="sr-only">{{ variant.variantSKU }}</span>
+            </button>
+          </div>
+        }
+      </li>
+    } @empty {
+      <li class="empty-state">
+        <h3>No variants yet</h3>
+        <p>
+          {{
+            session.scope() === 'admin'
+              ? 'Add a size and color combination to manage its stock.'
+              : 'No variants are available in this view.'
+          }}
+        </p>
+      </li>
+    }
+  </ul>
+  @if (session.scope() === 'admin' && mode() !== 'closed') {
+    <div class="panel-body">
+      <div class="inline-editor">
+        @switch (mode()) {
+          @case ('variant') {
+            <h3>{{ selected() ? 'Edit variant' : 'Add variant' }}</h3>
+            <form [formGroup]="form" (ngSubmit)="save()" aria-label="Variant details">
+              <fieldset [disabled]="session.blocked()">
+                <legend class="sr-only">Variant details</legend>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="variant-size">Size *</label
+                    ><input
+                      id="variant-size"
+                      formControlName="size"
+                      required
+                      maxlength="50"
+                      [attr.aria-invalid]="form.controls.size.touched && form.controls.size.invalid"
+                      aria-describedby="variant-size-error"
+                    /><app-field-error id="variant-size-error" [control]="form.controls.size" />
+                  </div>
+                  <div class="field">
+                    <label for="variant-color">Color *</label
+                    ><input
+                      id="variant-color"
+                      formControlName="color"
+                      required
+                      maxlength="100"
+                      [attr.aria-invalid]="
+                        form.controls.color.touched && form.controls.color.invalid
+                      "
+                      aria-describedby="variant-color-error"
+                    /><app-field-error id="variant-color-error" [control]="form.controls.color" />
+                  </div>
+                  <div class="field">
+                    <label for="variant-sku">Variant SKU *</label
+                    ><input
+                      id="variant-sku"
+                      formControlName="variantSKU"
+                      required
+                      maxlength="50"
+                      [attr.aria-invalid]="
+                        form.controls.variantSKU.touched && form.controls.variantSKU.invalid
+                      "
+                      aria-describedby="variant-sku-error"
+                    /><app-field-error
+                      id="variant-sku-error"
+                      [control]="form.controls.variantSKU"
+                    />
+                  </div>
+                  <div class="field">
+                    <label for="variant-price">Price override</label
+                    ><input
+                      id="variant-price"
+                      formControlName="priceOverride"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      [attr.aria-invalid]="
+                        form.controls.priceOverride.touched && form.controls.priceOverride.invalid
+                      "
+                      aria-describedby="variant-price-error"
+                    /><app-field-error
+                      id="variant-price-error"
+                      [control]="form.controls.priceOverride"
+                    /><span class="field-hint">Leave blank to use the product price.</span>
+                  </div>
+                  @if (!selected()) {
+                    <div class="field">
+                      <label for="variant-stock">Initial stock *</label
+                      ><input
+                        id="variant-stock"
+                        type="number"
+                        formControlName="stockQuantity"
+                        min="0"
+                        max="2147483647"
+                        step="1"
+                        required
+                        [attr.aria-invalid]="
+                          form.controls.stockQuantity.touched && form.controls.stockQuantity.invalid
+                        "
+                        aria-describedby="variant-stock-error"
+                      /><app-field-error
+                        id="variant-stock-error"
+                        [control]="form.controls.stockQuantity"
+                      />
+                    </div>
+                  }
+                </div>
+                <div class="form-footer">
+                  <button type="button" class="button secondary" (click)="mode.set('closed')">
+                    Cancel</button
+                  ><button type="submit" class="button primary" [disabled]="session.blocked()">
+                    {{
+                      session.busy() ? 'Saving…' : selected() ? 'Save variant' : 'Create variant'
+                    }}
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          }
+          @case ('stock') {
+            <h3>Adjust stock: {{ selected()?.variantSKU }}</h3>
+            <p class="muted">
+              Current stock: {{ selected()?.stockQuantity | number }}. Enter a quantity to add or
+              remove.
+            </p>
+            <form [formGroup]="stockForm" (ngSubmit)="adjustStock()">
+              <fieldset [disabled]="session.blocked()">
+                <legend class="sr-only">Stock adjustment</legend>
+                <div class="form-grid">
+                  <div>
+                    <label for="stock-operation">Operation</label
+                    ><select id="stock-operation" formControlName="operation">
+                      <option value="restock">Restock</option>
+                      <option value="reduce">Reduce stock</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="stock-quantity">Quantity *</label
+                    ><input
+                      id="stock-quantity"
+                      type="number"
+                      formControlName="quantity"
+                      required
+                      min="1"
+                      [max]="stockLimit()"
+                      step="1"
+                      [attr.aria-invalid]="
+                        stockForm.controls.quantity.touched &&
+                        (stockForm.controls.quantity.invalid ||
+                          stockForm.controls.quantity.value > stockLimit())
+                      "
+                      aria-describedby="stock-quantity-error"
+                    /><app-field-error
+                      id="stock-quantity-error"
+                      [control]="stockForm.controls.quantity"
+                    />
+                    @if (stockForm.controls.quantity.value > stockLimit()) {
+                      <span class="field-error" role="alert"
+                        >This operation allows a maximum quantity of
+                        {{ stockLimit() | number }}.</span
+                      >
+                    }
+                  </div>
+                </div>
+                <div class="form-footer">
+                  <button type="button" class="button secondary" (click)="mode.set('closed')">
+                    Cancel</button
+                  ><button type="submit" class="button primary" [disabled]="session.blocked()">
+                    {{ session.busy() ? 'Updating…' : 'Update stock' }}
+                  </button>
+                </div>
+              </fieldset>
+            </form>
+          }
+          @case ('images') {
+            <h3>Assign images: {{ selected()?.variantSKU }}</h3>
+            <p class="muted">
+              Select an existing product image to assign it to this variant. Each change is saved
+              immediately.
+            </p>
+            <fieldset [disabled]="session.blocked()">
+              <legend class="sr-only">Variant image assignments</legend>
+              <div class="assignment-list">
+                @for (image of product().images; track image.id) {
+                  <label class="check-label"
+                    ><input
+                      type="checkbox"
+                      [checked]="assigned(image.id)"
+                      (change)="assign(image.id, $event)"
+                    />Image {{ image.sortOrder }}{{ image.isMain ? ' (primary)' : ''
+                    }}<span class="sr-only"> {{ image.imageUrl }}</span></label
+                  >
+                } @empty {
+                  <p>No product images yet. Add an image in the media section first.</p>
+                }
+              </div>
+            </fieldset>
+            <button type="button" class="button secondary" (click)="mode.set('closed')">
+              Close assignments
+            </button>
+          }
+        }
+      </div>
+    </div>
+  }
+</section>

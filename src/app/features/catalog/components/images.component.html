@@ -1,0 +1,146 @@
+<section id="images" class="panel section" aria-labelledby="images-title">
+  <div class="panel-heading">
+    <div>
+      <h2 id="images-title">Product images</h2>
+      <p>Add image URLs, choose a primary image, and set their order.</p>
+    </div>
+    @if (session.scope() === 'admin') {
+      <button
+        type="button"
+        class="button secondary small"
+        [disabled]="session.blocked()"
+        (click)="edit(null)"
+      >
+        Add image
+      </button>
+    }
+  </div>
+  <div class="panel-body">
+    <div class="image-grid">
+      @for (image of product().images; track image.id) {
+        <article class="image-card">
+          @if (safeUrl(image.imageUrl); as url) {
+            @if (!broken().has(image.id)) {
+              <img
+                [src]="url"
+                [alt]="product().name + ' — image ' + image.sortOrder"
+                width="240"
+                height="160"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                (error)="brokenImage(image.id)"
+              />
+            } @else {
+              <div class="image-fallback">Image preview unavailable</div>
+            }
+          } @else {
+            <div class="image-fallback">Image URL cannot be previewed</div>
+          }
+          <div class="item-meta">
+            <span>Order {{ image.sortOrder }}</span>
+            @if (image.isMain) {
+              <span class="badge featured">Primary</span>
+            }
+          </div>
+          <p class="image-url">{{ image.imageUrl }}</p>
+          @if (session.scope() === 'admin') {
+            <div class="actions">
+              <button
+                type="button"
+                class="button secondary small"
+                [disabled]="session.blocked()"
+                (click)="edit(image)"
+              >
+                Edit image <span class="sr-only">{{ image.sortOrder }}</span>
+              </button>
+              @if (!image.isMain) {
+                <button
+                  type="button"
+                  class="text-button"
+                  [disabled]="session.blocked()"
+                  (click)="primary(image)"
+                >
+                  Make primary <span class="sr-only">image {{ image.sortOrder }}</span>
+                </button>
+              }
+              <button
+                type="button"
+                class="button danger-outline small"
+                [disabled]="session.blocked()"
+                (click)="remove(image)"
+              >
+                Remove image <span class="sr-only">{{ image.sortOrder }}</span>
+              </button>
+            </div>
+          }
+        </article>
+      } @empty {
+        <div class="empty-state">
+          <h3>No product images</h3>
+          <p>
+            {{
+              session.scope() === 'admin'
+                ? 'Add a hosted image URL to show the product.'
+                : 'No images are available for this product.'
+            }}
+          </p>
+        </div>
+      }
+    </div>
+    @if (session.scope() === 'admin' && open()) {
+      <div class="inline-editor">
+        <h3>{{ selected() ? 'Edit image' : 'Add image' }}</h3>
+        <form [formGroup]="form" (ngSubmit)="save()">
+          <fieldset [disabled]="session.blocked()">
+            <legend class="sr-only">Image details</legend>
+            <div class="form-grid">
+              <div class="field span-full">
+                <label for="image-url">Image URL *</label
+                ><input
+                  id="image-url"
+                  type="url"
+                  formControlName="imageUrl"
+                  required
+                  maxlength="2048"
+                  [attr.aria-invalid]="
+                    form.controls.imageUrl.touched && form.controls.imageUrl.invalid
+                  "
+                  aria-describedby="image-url-error"
+                /><app-field-error id="image-url-error" [control]="form.controls.imageUrl" />
+              </div>
+              <div class="field">
+                <label for="image-order">Sort order *</label
+                ><input
+                  id="image-order"
+                  type="number"
+                  formControlName="sortOrder"
+                  min="0"
+                  step="1"
+                  max="2147483647"
+                  required
+                  [attr.aria-invalid]="
+                    form.controls.sortOrder.touched && form.controls.sortOrder.invalid
+                  "
+                  aria-describedby="image-order-error"
+                /><app-field-error id="image-order-error" [control]="form.controls.sortOrder" />
+              </div>
+              @if (!selected()) {
+                <label class="check-label"
+                  ><input type="checkbox" formControlName="makePrimary" />Make this the primary
+                  image</label
+                >
+              }
+            </div>
+            <div class="form-footer">
+              <button type="button" class="button secondary" (click)="open.set(false)">
+                Cancel</button
+              ><button type="submit" class="button primary" [disabled]="session.blocked()">
+                {{ session.busy() ? 'Saving…' : selected() ? 'Save image' : 'Create image' }}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    }
+  </div>
+</section>

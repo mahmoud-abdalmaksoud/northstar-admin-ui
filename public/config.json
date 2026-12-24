@@ -1,0 +1,1 @@
+{ "apiBaseUrl": "/api", "baseUrl": "/api/catalog", "healthUrl": "/health" }

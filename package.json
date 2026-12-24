@@ -2,11 +2,19 @@
   "name": "north-star.ui",
   "version": "0.0.0",
   "scripts": {
-    "ng": "ng",
-    "start": "ng serve",
-    "build": "ng build",
-    "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "ng": "node node_modules/@angular/cli/bin/ng.js",
+    "start": "node node_modules/@angular/cli/bin/ng.js serve",
+    "build": "node node_modules/@angular/cli/bin/ng.js build",
+    "watch": "node node_modules/@angular/cli/bin/ng.js build --watch --configuration development",
+    "test": "node node_modules/@angular/cli/bin/ng.js test",
+    "lint": "node node_modules/eslint/bin/eslint.js src e2e playwright.config.ts",
+    "test:e2e": "node node_modules/@playwright/test/cli.js test",
+    "check:types": "node node_modules/typescript/bin/tsc --noEmit --project tsconfig.app.json && node node_modules/typescript/bin/tsc --noEmit --project tsconfig.spec.json && node node_modules/typescript/bin/tsc --project tsconfig.e2e.json",
+    "preview": "node scripts/serve-built.mjs",
+    "test:ci": "node node_modules/@angular/cli/bin/ng.js test --watch=false --browsers=ChromeHeadless",
+    "test:live": "powershell -NoProfile -File scripts/Test-LiveCatalog.ps1",
+    "format": "node node_modules/prettier/bin/prettier.cjs --write \"src/**/*.{ts,html,css}\" \"e2e/**/*.ts\" \"scripts/*.mjs\" \"docs/*.md\" README.md package.json *.config.ts *.config.mjs *.json",
+    "format:check": "node node_modules/prettier/bin/prettier.cjs --check \"src/**/*.{ts,html,css}\" \"e2e/**/*.ts\" \"scripts/*.mjs\" \"docs/*.md\" README.md package.json *.config.ts *.config.mjs *.json"
   },
   "private": true,
   "dependencies": {
@@ -26,13 +34,21 @@
     "@angular-devkit/build-angular": "^18.2.11",
     "@angular/cli": "^18.2.11",
     "@angular/compiler-cli": "^18.2.0",
+    "@axe-core/playwright": "^4.13.0",
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.1",
     "@types/jasmine": "~5.1.0",
+    "@typescript-eslint/utils": "8.46.4",
+    "angular-eslint": "^18.4.3",
+    "eslint": "^9.39.5",
     "jasmine-core": "~5.2.0",
     "karma": "~6.4.0",
     "karma-chrome-launcher": "~3.2.0",
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
-    "typescript": "~5.5.2"
+    "prettier": "^3.10.1",
+    "typescript": "~5.5.2",
+    "typescript-eslint": "8.46.4"
   }
 }

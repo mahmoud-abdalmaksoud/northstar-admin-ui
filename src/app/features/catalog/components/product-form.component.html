@@ -1,0 +1,173 @@
+<form [formGroup]="form" (ngSubmit)="submit()" aria-label="Product details">
+  <fieldset [disabled]="busy()">
+    <legend class="sr-only">Product information</legend>
+    <div class="editor-layout">
+      <div>
+        <div class="form-grid">
+          <div class="field span-full">
+            <label for="product-name">Product name *</label
+            ><input
+              id="product-name"
+              formControlName="name"
+              required
+              maxlength="200"
+              [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+              aria-describedby="product-name-error"
+              placeholder="Enter a product name"
+            /><app-field-error id="product-name-error" [control]="form.controls.name" />
+          </div>
+          <div class="field span-full">
+            <label for="product-description">Description</label
+            ><textarea
+              id="product-description"
+              formControlName="description"
+              maxlength="2000"
+              [attr.aria-invalid]="
+                form.controls.description.touched && form.controls.description.invalid
+              "
+              aria-describedby="product-description-error"
+              placeholder="Describe the product, materials, and details"
+            ></textarea
+            ><span class="field-hint">Up to 2,000 characters.</span
+            ><app-field-error
+              id="product-description-error"
+              [control]="form.controls.description"
+            />
+          </div>
+          <div class="field span-full">
+            <label for="product-sku">Product SKU *</label
+            ><input
+              id="product-sku"
+              formControlName="sku"
+              required
+              maxlength="50"
+              [attr.aria-invalid]="form.controls.sku.touched && form.controls.sku.invalid"
+              aria-describedby="sku-hint product-sku-error"
+              placeholder="E.g. NORTH-TSHIRT"
+            /><span id="sku-hint" class="field-hint"
+              >A unique reference using letters, numbers, and hyphens.</span
+            ><app-field-error id="product-sku-error" [control]="form.controls.sku" />
+          </div>
+          <div class="field">
+            <label for="product-price">Base price *</label
+            ><input
+              id="product-price"
+              formControlName="basePrice"
+              type="number"
+              required
+              min="0"
+              [max]="maxPrice"
+              step="0.01"
+              [attr.aria-invalid]="
+                form.controls.basePrice.touched && form.controls.basePrice.invalid
+              "
+              aria-describedby="base-price-error"
+            /><app-field-error id="base-price-error" [control]="form.controls.basePrice" />
+          </div>
+          <div class="field">
+            <label for="product-discount">Discount price</label
+            ><input
+              id="product-discount"
+              formControlName="discountPrice"
+              type="number"
+              min="0"
+              [max]="form.controls.basePrice.value ?? maxPrice"
+              step="0.01"
+              [attr.aria-invalid]="
+                form.controls.discountPrice.touched &&
+                (form.controls.discountPrice.invalid || form.hasError('discount'))
+              "
+              aria-describedby="discount-hint discount-error"
+            /><span id="discount-hint" class="field-hint">Leave blank for no discount.</span
+            ><app-field-error id="discount-error" [control]="form.controls.discountPrice" />
+            @if (form.hasError('discount') && form.controls.discountPrice.touched) {
+              <span class="field-error" role="alert"
+                >Discount price cannot exceed the base price.</span
+              >
+            }
+          </div>
+        </div>
+      </div>
+      <aside class="form-aside">
+        <h3>Organization</h3>
+        <p class="muted">Help keep your catalog easy to navigate.</p>
+        @if (lookups(); as lookup) {
+          @if (lookup.status === 'loading') {
+            <p role="status">Loading brands and categories…</p>
+          }
+          @if (lookup.status === 'error') {
+            <app-api-error
+              [error]="lookup.error"
+              retryLabel="Reload choices"
+              (retry)="reloadLookups()"
+            />
+          }
+        }
+        <div class="field">
+          <label for="product-brand">Brand</label
+          ><select id="product-brand" formControlName="brandId" aria-describedby="brand-error">
+            <option value="">No brand</option>
+            @if (product()?.brandId) {
+              <option [value]="product()!.brandId">
+                {{ product()!.brandName || 'Current brand' }} (current)
+              </option>
+            }
+            @if (lookups(); as lookup) {
+              @if (lookup.status === 'success') {
+                @for (brand of lookup.data.brands; track brand.id) {
+                  @if (brand.id !== product()?.brandId) {
+                    <option [value]="brand.id">{{ brand.name }}</option>
+                  }
+                }
+              }
+            }</select
+          ><app-field-error id="brand-error" [control]="form.controls.brandId" />
+        </div>
+        <div class="field field-spaced">
+          <label for="product-category">Category</label
+          ><select
+            id="product-category"
+            formControlName="categoryId"
+            aria-describedby="category-error"
+          >
+            <option value="">Uncategorized</option>
+            @if (product()?.categoryId) {
+              <option [value]="product()!.categoryId">
+                {{ product()!.categoryName || 'Current category' }} (current)
+              </option>
+            }
+            @if (lookups(); as lookup) {
+              @if (lookup.status === 'success') {
+                @for (category of lookup.data.categories; track category.id) {
+                  @if (category.id !== product()?.categoryId) {
+                    <option [value]="category.id">{{ category.name }}</option>
+                  }
+                }
+              }
+            }</select
+          ><app-field-error id="category-error" [control]="form.controls.categoryId" />
+        </div>
+        <label class="check-label check-spaced"
+          ><input formControlName="isFeatured" type="checkbox" />Feature this product</label
+        >
+        <p class="field-hint">
+          {{
+            product()
+              ? 'Availability is managed separately from product details.'
+              : 'New products are active. You can deactivate them after creation.'
+          }}
+        </p>
+      </aside>
+    </div>
+    <div class="form-footer">
+      <span class="muted">* Required fields</span
+      ><button
+        type="submit"
+        class="button primary"
+        [disabled]="busy() || blocked() || failure()?.status === 412"
+      >
+        {{ busy() ? 'Saving…' : product() ? 'Save changes' : 'Create product' }}
+      </button>
+    </div>
+  </fieldset>
+</form>

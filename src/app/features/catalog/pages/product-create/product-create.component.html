@@ -1,0 +1,21 @@
+<div class="breadcrumb"><a routerLink="/products">‹ Back to products</a></div>
+<div class="page-heading">
+  <div>
+    <h1>Add product</h1>
+    <p>Start with the essentials. Add variants, images, and reviews after saving.</p>
+  </div>
+</div>
+@if (failure(); as error) {
+  <app-api-error [error]="error" retryLabel="" />
+}
+<section class="panel">
+  <div class="panel-heading"><h2>Product details</h2></div>
+  <div class="panel-body">
+    <app-product-form
+      [busy]="busy()"
+      [failure]="failure()"
+      (dirty)="hasUnsaved.set($event)"
+      (save)="save($event)"
+    />
+  </div>
+</section>

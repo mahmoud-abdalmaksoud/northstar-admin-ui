@@ -1,0 +1,9 @@
+node_modules
+dist
+.angular
+.agents
+playwright-report
+test-results
+docs/evidence
+package-lock.json
+skills-lock.json

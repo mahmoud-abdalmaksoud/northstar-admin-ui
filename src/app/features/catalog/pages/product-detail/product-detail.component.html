@@ -1,0 +1,156 @@
+<div class="breadcrumb">
+  <a [routerLink]="baseRoute()"
+    >‹ Back to
+    {{
+      session.scope() === 'deleted'
+        ? 'deleted products'
+        : session.scope() === 'browse'
+          ? 'active catalog'
+          : 'products'
+    }}</a
+  >
+</div>
+@if (session.notice()) {
+  <div class="notice" role="status">{{ session.notice() }}</div>
+}
+@if (session.failure(); as error) {
+  <app-api-error [error]="error" retryLabel="Reload latest product" (retry)="session.reload()" />
+  <p class="field-hint">
+    Reloading replaces unsaved edits. If a connection failed while saving, check the latest product
+    before repeating the change.
+  </p>
+}
+@if (session.state(); as state) {
+  @switch (state.status) {
+    @case ('loading') {
+      <div class="loading" role="status">Loading product…</div>
+    }
+    @case ('error') {
+      <h1>Product unavailable</h1>
+      <app-api-error [error]="state.error" (retry)="session.reload()" />
+    }
+    @case ('success') {
+      <div class="page-heading">
+        <div>
+          <h1>{{ state.data.name }}</h1>
+          <p>{{ state.data.sku }}</p>
+        </div>
+        <div class="actions">
+          <span
+            class="badge"
+            [class.active]="state.data.isActive"
+            [class.deleted]="session.scope() === 'deleted'"
+            >{{
+              session.scope() === 'deleted'
+                ? 'Deleted'
+                : state.data.isActive
+                  ? 'Active'
+                  : 'Inactive'
+            }}</span
+          >
+          @if (state.data.isFeatured) {
+            <span class="badge featured">Featured</span>
+          }
+          @if (session.scope() === 'admin') {
+            <a class="button secondary" [routerLink]="['/inventory/items', state.data.id]">
+              Warehouse stock →</a
+            ><button
+              type="button"
+              class="button secondary"
+              [disabled]="session.blocked()"
+              (click)="status(!state.data.isActive)"
+            >
+              {{ state.data.isActive ? 'Deactivate product' : 'Activate product' }}</button
+            ><button
+              type="button"
+              class="button danger-outline"
+              [disabled]="session.blocked()"
+              (click)="remove()"
+            >
+              Delete product
+            </button>
+          }
+          @if (session.scope() === 'deleted') {
+            <button
+              type="button"
+              class="button primary"
+              [disabled]="session.blocked()"
+              (click)="restore()"
+            >
+              {{ session.busy() ? 'Restoring…' : 'Restore product' }}
+            </button>
+          }
+        </div>
+      </div>
+      @if (session.scope() === 'deleted') {
+        <div class="info-note">
+          Deleted {{ state.data.deletedAt | date: 'medium' }}. Restore this product to edit it.
+          Restoration leaves it inactive.
+        </div>
+      }
+      <div class="detail-summary">
+        <div>
+          <span>Current price</span
+          ><strong>{{ state.data.discountPrice ?? state.data.basePrice | number: '1.2-2' }}</strong>
+        </div>
+        <div>
+          <span>Brand</span><strong>{{ state.data.brandName || 'No brand' }}</strong>
+        </div>
+        <div>
+          <span>Category</span><strong>{{ state.data.categoryName || 'Uncategorized' }}</strong>
+        </div>
+        <div>
+          <span>Created</span><strong>{{ state.data.createdAt | date: 'mediumDate' }}</strong>
+        </div>
+        @if (state.data.updatedAt) {
+          <div>
+            <span>Updated</span><strong>{{ state.data.updatedAt | date: 'mediumDate' }}</strong>
+          </div>
+        }
+      </div>
+      <nav class="section-nav" aria-label="Product sections">
+        <a [routerLink]="[]" fragment="details" queryParamsHandling="preserve">Details</a
+        ><a [routerLink]="[]" fragment="variants" queryParamsHandling="preserve"
+          >Variants & inventory</a
+        ><a [routerLink]="[]" fragment="images" queryParamsHandling="preserve">Images</a
+        ><a [routerLink]="[]" fragment="reviews" queryParamsHandling="preserve">Reviews</a>
+      </nav>
+      <section id="details" class="panel section" aria-labelledby="details-title">
+        <div class="panel-heading"><h2 id="details-title">Product details</h2></div>
+        <div class="panel-body">
+          @if (session.scope() === 'admin') {
+            <app-product-form
+              [product]="state.data"
+              [busy]="session.busy()"
+              [blocked]="session.blocked()"
+              [failure]="session.failure()"
+              (dirty)="session.dirty.set($event)"
+              (save)="save($event)"
+            />
+          } @else {
+            <p class="review-comment">{{ state.data.description || 'No description provided.' }}</p>
+            <dl class="read-details">
+              <div>
+                <dt>Base price</dt>
+                <dd>{{ state.data.basePrice | number: '1.2-2' }}</dd>
+              </div>
+              <div>
+                <dt>Discount price</dt>
+                <dd>
+                  {{
+                    state.data.discountPrice !== null
+                      ? (state.data.discountPrice | number: '1.2-2')
+                      : 'No discount'
+                  }}
+                </dd>
+              </div>
+            </dl>
+          }
+        </div>
+      </section>
+      <app-variants [product]="state.data" /><app-images [product]="state.data" /><app-reviews
+        [product]="state.data"
+      />
+    }
+  }
+}

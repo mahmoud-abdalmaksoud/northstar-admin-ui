@@ -1,0 +1,199 @@
+<div class="auth-page">
+  <section class="panel auth-card" aria-labelledby="auth-heading">
+    <div class="panel-heading">
+      <div>
+        <div class="auth-brand">
+          <span class="small-compass" aria-hidden="true">✦</span>
+          <strong>NorthStar Operations</strong>
+        </div>
+        <h1 id="auth-heading" class="auth-title">
+          @switch (step()) {
+            @case ('login') {
+              Staff sign in
+            }
+            @case ('verify') {
+              Two-factor verification
+            }
+            @case ('enroll') {
+              Set up authenticator app
+            }
+            @case ('recovery-codes') {
+              Save your recovery codes
+            }
+            @case ('accept-invite') {
+              Activate staff account
+            }
+          }
+        </h1>
+      </div>
+    </div>
+
+    <div class="panel-body">
+      @if (notice()) {
+        <div class="info-note" role="status">{{ notice() }}</div>
+      }
+      @if (error()) {
+        <app-api-error [error]="error()!" />
+      }
+
+      @switch (step()) {
+        @case ('login') {
+          <p class="muted">
+            Sign in with your provisioned NorthStar staff credentials. Customer storefront accounts
+            cannot access administrative operations.
+          </p>
+          <form [formGroup]="loginForm" (ngSubmit)="submitLogin()">
+            <div class="field">
+              <label for="staff-email">Work email</label>
+              <input
+                id="staff-email"
+                type="email"
+                autocomplete="username"
+                formControlName="email"
+                placeholder="admin@northstar.store"
+              />
+            </div>
+            <div class="field">
+              <label for="staff-password">Password</label>
+              <input
+                id="staff-password"
+                type="password"
+                autocomplete="current-password"
+                formControlName="password"
+              />
+            </div>
+            <div class="actions">
+              <button type="submit" class="button primary" [disabled]="busy() || loginForm.invalid">
+                {{ busy() ? 'Checking credentials…' : 'Continue to verification' }}
+              </button>
+              <a class="text-button" routerLink="/sign-in/accept-invite"
+                >Have an invitation token?</a
+              >
+            </div>
+          </form>
+        }
+
+        @case ('verify') {
+          @if (challenge(); as ch) {
+            <p class="muted">
+              Signing in as <strong>{{ ch.displayName }}</strong> ({{ ch.email }}). Enter the
+              6-digit code from your authenticator app or a single-use recovery code.
+            </p>
+          }
+          <form [formGroup]="codeForm" (ngSubmit)="submitMfaVerify()">
+            <div class="field">
+              <label for="mfa-code">Authenticator or recovery code</label>
+              <input
+                id="mfa-code"
+                type="text"
+                autocomplete="one-time-code"
+                formControlName="code"
+                placeholder="123456 or XXXX-XXXX"
+              />
+            </div>
+            <div class="actions">
+              <button type="submit" class="button primary" [disabled]="busy() || codeForm.invalid">
+                {{ busy() ? 'Verifying…' : 'Verify and sign in' }}
+              </button>
+              <button type="button" class="button secondary" (click)="resetToLogin()">
+                Start over
+              </button>
+            </div>
+          </form>
+        }
+
+        @case ('enroll') {
+          @if (enrollment(); as en) {
+            <p class="muted">
+              Multi-factor authentication is mandatory for all staff accounts. Add the setup key
+              below to your authenticator app, then enter the 6-digit code to finish enrollment.
+            </p>
+            <div class="info-note">
+              <div><strong>Manual setup key</strong></div>
+              <code class="totp-secret">{{ en.manualSecret }}</code>
+              <p class="muted small-caption">
+                Account URI: <code>{{ en.otpAuthUri }}</code>
+              </p>
+            </div>
+          }
+          <form [formGroup]="codeForm" (ngSubmit)="submitMfaEnrollConfirm()">
+            <div class="field">
+              <label for="enroll-code">6-digit code from authenticator app</label>
+              <input
+                id="enroll-code"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                formControlName="code"
+                placeholder="123456"
+              />
+            </div>
+            <div class="actions">
+              <button type="submit" class="button primary" [disabled]="busy() || codeForm.invalid">
+                {{ busy() ? 'Activating MFA…' : 'Confirm enrollment' }}
+              </button>
+              <button type="button" class="button secondary" (click)="resetToLogin()">
+                Cancel
+              </button>
+            </div>
+          </form>
+        }
+
+        @case ('recovery-codes') {
+          <div class="notice" role="status">
+            Authenticator app enrolled. Store these single-use recovery codes in a secure password
+            manager now — they will not be displayed again.
+          </div>
+          <ul class="recovery-grid" aria-label="Single-use recovery codes">
+            @for (code of recoveryCodes(); track code) {
+              <li>
+                <code>{{ code }}</code>
+              </li>
+            }
+          </ul>
+          <div class="actions">
+            <button type="button" class="button primary" (click)="finishEnrollment()">
+              I saved my recovery codes — enter workspace
+            </button>
+          </div>
+        }
+
+        @case ('accept-invite') {
+          <p class="muted">
+            Paste the invitation token issued by your administrator and choose a strong password (at
+            least 12 characters with upper, lower, digit, and symbol).
+          </p>
+          <form [formGroup]="inviteForm" (ngSubmit)="submitInvite()">
+            <div class="field">
+              <label for="invite-token">Invitation token</label>
+              <input id="invite-token" type="text" formControlName="token" />
+            </div>
+            <div class="field">
+              <label for="invite-name">Display name (optional)</label>
+              <input id="invite-name" type="text" formControlName="displayName" />
+            </div>
+            <div class="field">
+              <label for="invite-password">New password</label>
+              <input
+                id="invite-password"
+                type="password"
+                autocomplete="new-password"
+                formControlName="password"
+              />
+            </div>
+            <div class="actions">
+              <button
+                type="submit"
+                class="button primary"
+                [disabled]="busy() || inviteForm.invalid"
+              >
+                {{ busy() ? 'Activating…' : 'Activate and enroll MFA' }}
+              </button>
+              <a class="button secondary" routerLink="/sign-in">Back to sign in</a>
+            </div>
+          </form>
+        }
+      }
+    </div>
+  </section>
+</div>

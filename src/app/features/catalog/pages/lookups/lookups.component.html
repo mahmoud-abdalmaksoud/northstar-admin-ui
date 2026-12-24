@@ -1,0 +1,94 @@
+<div class="page-heading">
+  <div>
+    <h1>{{ title() }}</h1>
+    <p>
+      {{
+        kind() === 'brands'
+          ? 'Keep the brands behind your products organized.'
+          : 'Give each product a place in your catalog.'
+      }}
+    </p>
+  </div>
+</div>
+@if (notice()) {
+  <div class="notice" role="status">{{ notice() }}</div>
+}
+<div class="lookup-grid">
+  <section class="panel" [attr.aria-label]="title()">
+    <div class="panel-heading">
+      <h2>Active {{ title().toLowerCase() }}</h2>
+      <button class="text-button" type="button" (click)="reload()">Refresh</button>
+    </div>
+    @if (state(); as result) {
+      @switch (result.status) {
+        @case ('loading') {
+          <div class="loading" role="status">Loading {{ title().toLowerCase() }}…</div>
+        }
+        @case ('error') {
+          <div class="panel-body"><app-api-error [error]="result.error" (retry)="reload()" /></div>
+        }
+        @case ('success') {
+          <ul class="item-list">
+            @for (item of result.data; track item.id) {
+              <li class="item-row">
+                <div class="item-top">
+                  <div>
+                    <h3>{{ item.name }}</h3>
+                    @if (parent(item); as parentId) {
+                      <span class="field-hint">Parent category: {{ parentId }}</span>
+                    }
+                  </div>
+                  <a
+                    class="button secondary small"
+                    routerLink="/products"
+                    [queryParams]="
+                      kind() === 'brands' ? { brandId: item.id } : { categoryId: item.id }
+                    "
+                    >View products</a
+                  >
+                </div>
+              </li>
+            } @empty {
+              <li class="empty-state">
+                <h2>No {{ title().toLowerCase() }} yet</h2>
+                <p>Create one to start organizing your products.</p>
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+  </section>
+  <section class="panel">
+    <div class="panel-heading">
+      <h2>Add {{ label().toLowerCase() }}</h2>
+    </div>
+    <div class="panel-body">
+      @if (failure(); as error) {
+        <app-api-error [error]="error" retryLabel="" />
+      }
+      <form [formGroup]="form" (ngSubmit)="save()">
+        <fieldset [disabled]="busy()">
+          <legend class="sr-only">New {{ label().toLowerCase() }}</legend>
+          <label for="lookup-name">{{ label() }} name *</label
+          ><input
+            id="lookup-name"
+            formControlName="name"
+            required
+            maxlength="200"
+            [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+            aria-describedby="lookup-error"
+          /><app-field-error id="lookup-error" [control]="form.controls.name" />
+          @if (kind() === 'categories') {
+            <p class="field-hint">New categories are created at the root level.</p>
+          }
+          <div class="form-footer">
+            <button class="button primary" type="submit" [disabled]="busy()">
+              {{ busy() ? 'Creating…' : 'Create ' + label().toLowerCase() }}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </div>
+  </section>
+</div>

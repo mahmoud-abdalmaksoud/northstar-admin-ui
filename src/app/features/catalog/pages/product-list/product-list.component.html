@@ -1,0 +1,391 @@
+<div class="page-heading">
+  <div>
+    <h1>{{ title() }}</h1>
+    <p>
+      {{
+        scope() === 'deleted'
+          ? 'Review removed products and bring them back when you need them.'
+          : scope() === 'browse'
+            ? 'Explore the products currently available in your catalog with natural-language English and Arabic search.'
+            : 'Manage your products, fine-tune the details, and keep your catalog in order.'
+      }}
+    </p>
+  </div>
+  @if (scope() === 'admin') {
+    <a routerLink="/products/new" class="button primary"
+      ><span aria-hidden="true">＋</span> Add product</a
+    >
+  }
+</div>
+<nav class="catalog-tabs" aria-label="Catalog views">
+  <a
+    routerLink="/products"
+    [class.selected]="scope() === 'admin'"
+    [attr.aria-current]="scope() === 'admin' ? 'page' : null"
+    >All products</a
+  ><a
+    routerLink="/browse"
+    [class.selected]="scope() === 'browse'"
+    [attr.aria-current]="scope() === 'browse' ? 'page' : null"
+    >Active catalog</a
+  ><a
+    routerLink="/deleted"
+    [class.selected]="scope() === 'deleted'"
+    [attr.aria-current]="scope() === 'deleted' ? 'page' : null"
+    >Deleted products</a
+  >
+</nav>
+<section class="panel" aria-label="Product catalog">
+  <form class="filter-bar" [formGroup]="form" (ngSubmit)="apply()">
+    <div class="filter-main">
+      <div class="field search-field" (focusout)="onSearchBlur($event)">
+        <label for="product-search">Search products</label>
+        <input
+          #searchInput
+          id="product-search"
+          formControlName="search"
+          type="search"
+          dir="auto"
+          maxlength="200"
+          autocomplete="off"
+          [attr.role]="scope() === 'browse' ? 'combobox' : null"
+          [attr.aria-autocomplete]="scope() === 'browse' ? 'list' : null"
+          [attr.aria-controls]="scope() === 'browse' ? 'catalog-suggestions' : null"
+          [attr.aria-expanded]="scope() === 'browse' ? showAutocomplete() : null"
+          [attr.aria-activedescendant]="activeDescendantId()"
+          placeholder="Search naturally in English or Arabic, or by SKU…"
+          (input)="onSearchInput(searchInput.value)"
+          (focus)="onSearchFocus()"
+          (keydown)="onSearchKeydown($event)"
+        />
+        @if (showAutocomplete()) {
+          @let ac = autocomplete();
+          <ul
+            id="catalog-suggestions"
+            class="catalog-suggestions"
+            role="listbox"
+            aria-label="Product suggestions"
+          >
+            @for (item of ac.items; track item.id; let idx = $index) {
+              <li
+                [id]="'catalog-suggestion-' + idx"
+                role="option"
+                [attr.aria-selected]="activeSuggestionIndex() === idx"
+              >
+                <a
+                  class="suggestion-link"
+                  [class.is-active]="activeSuggestionIndex() === idx"
+                  [routerLink]="[baseRoute(), item.id]"
+                  (click)="closeAutocomplete()"
+                >
+                  <span class="suggestion-info">
+                    <strong>{{ item.name }}</strong>
+                    <small
+                      >{{ item.sku }} ·
+                      {{ item.brandName || item.categoryName || 'Catalog' }}</small
+                    >
+                  </span>
+                  <span class="suggestion-price">
+                    {{ item.discountPrice ?? item.basePrice | number: '1.2-2' }}
+                  </span>
+                </a>
+              </li>
+            }
+            @if (ac.status === 'rate-limited') {
+              <li class="suggestion-note" role="status">
+                Suggestions paused briefly — press Enter to run full semantic search.
+              </li>
+            } @else if (ac.status === 'ready' && ac.items.length === 0) {
+              <li class="suggestion-note">
+                Press Enter to search semantically for “{{ draftSearch().trim() }}”
+              </li>
+            }
+            <li
+              [id]="'catalog-suggestion-' + ac.items.length"
+              class="suggestion-footer"
+              role="option"
+              [attr.aria-selected]="activeSuggestionIndex() === ac.items.length"
+            >
+              <button
+                type="button"
+                class="suggestion-submit"
+                [class.is-active]="activeSuggestionIndex() === ac.items.length"
+                (click)="apply(1)"
+              >
+                Search all results for “<span dir="auto">{{ draftSearch().trim() }}</span
+                >”
+              </button>
+            </li>
+          </ul>
+        }
+      </div>
+      <button type="submit" class="button primary">Search</button
+      ><button
+        type="button"
+        class="button secondary"
+        aria-controls="catalog-filters"
+        [attr.aria-expanded]="moreFilters()"
+        (click)="moreFilters.set(!moreFilters())"
+      >
+        Filters <span aria-hidden="true">⌄</span>
+      </button>
+    </div>
+    <div id="catalog-filters" [hidden]="!moreFilters()">
+      <div class="filter-extra">
+        <div class="field">
+          <label for="filter-brand">Brand</label
+          ><select id="filter-brand" formControlName="brandId">
+            <option value="">All brands</option>
+            @if (lookups(); as lookup) {
+              @if (lookup.status === 'success') {
+                @for (brand of lookup.data.brands; track brand.id) {
+                  <option [value]="brand.id">{{ brand.name }}</option>
+                }
+              }
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-category">Category</label
+          ><select id="filter-category" formControlName="categoryId">
+            <option value="">All categories</option>
+            @if (lookups(); as lookup) {
+              @if (lookup.status === 'success') {
+                @for (category of lookup.data.categories; track category.id) {
+                  <option [value]="category.id">{{ category.name }}</option>
+                }
+              }
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-min-price">Min price</label>
+          <input
+            id="filter-min-price"
+            type="number"
+            min="0"
+            step="0.01"
+            inputmode="decimal"
+            formControlName="minPrice"
+            placeholder="0"
+          />
+        </div>
+        <div class="field">
+          <label for="filter-max-price">Max price</label>
+          <input
+            id="filter-max-price"
+            type="number"
+            min="0"
+            step="0.01"
+            inputmode="decimal"
+            formControlName="maxPrice"
+            placeholder="Any"
+          />
+        </div>
+        <div class="field">
+          <label for="filter-color">Color</label>
+          <input
+            id="filter-color"
+            type="text"
+            dir="auto"
+            maxlength="60"
+            formControlName="color"
+            placeholder="e.g. Black, Olive, Navy"
+          />
+        </div>
+        <div class="field">
+          <label for="filter-featured">Featured</label
+          ><select id="filter-featured" formControlName="isFeatured">
+            <option value="">All products</option>
+            <option value="true">Featured</option>
+            <option value="false">Not featured</option>
+          </select>
+        </div>
+        @if (scope() === 'admin') {
+          <div class="field">
+            <label for="filter-active">Status</label
+            ><select id="filter-active" formControlName="isActive">
+              <option value="">Any status</option>
+              <option value="true">Active</option>
+              <option value="false">Inactive</option>
+            </select>
+          </div>
+        }
+        <div class="field">
+          <label for="filter-sort">Sort by</label
+          ><select id="filter-sort" formControlName="sort">
+            <option value="createdAt">Created date (Relevance when searching)</option>
+            <option value="name">Product name</option>
+            <option value="sku">SKU</option>
+            <option value="basePrice">Base price</option>
+            <option value="averageRating">Average rating</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-size">Products per page</label
+          ><select id="filter-size" formControlName="pageSize">
+            <option [ngValue]="10">10</option>
+            <option [ngValue]="20">20</option>
+            <option [ngValue]="50">50</option>
+            <option [ngValue]="100">100</option>
+          </select>
+        </div>
+        <label class="check-label"
+          ><input type="checkbox" formControlName="inStockOnly" />In stock only</label
+        >
+        <label class="check-label"
+          ><input type="checkbox" formControlName="descending" />Descending order</label
+        >
+        <div class="actions">
+          <button type="submit" class="button secondary">Apply filters</button
+          ><button type="button" class="text-button" (click)="reset()">Clear filters</button>
+        </div>
+      </div>
+      @if (lookups(); as lookup) {
+        @if (lookup.status === 'error') {
+          <app-api-error [error]="lookup.error" retryLabel="Reload filters" (retry)="reload()" />
+        }
+      }
+    </div>
+  </form>
+  @if (state(); as result) {
+    @if (result.status === 'error') {
+      <div class="panel-body"><app-api-error [error]="result.error" (retry)="reload()" /></div>
+    } @else {
+      @let prev = lastData();
+      @let activeData =
+        result.status === 'success' ? result.data : prev?.items?.length ? prev : null;
+      @if (!activeData) {
+        <div class="loading" role="status">Searching catalog…</div>
+      } @else {
+        <div class="results-summary">
+          <span role="status">
+            @if (result.status === 'loading') {
+              Searching catalog…
+            } @else {
+              {{ activeData.totalCount | number }}
+              {{ activeData.totalCount === 1 ? 'product' : 'products' }} found
+              @if (isRelevanceRanked()) {
+                · Ranked by semantic relevance
+              }
+            }
+          </span>
+          <button type="button" class="text-button" (click)="reload()">Refresh catalog</button>
+        </div>
+        @if (activeData.items.length) {
+          <div class="table-scroll" [class.is-refreshing]="result.status === 'loading'">
+            <table class="product-table">
+              <caption class="sr-only">
+                {{
+                  title()
+                }}
+                search results
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Product</th>
+                  <th scope="col">Organization</th>
+                  <th scope="col">Price</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Created</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (product of activeData.items; track product.id) {
+                  <tr>
+                    <td data-label="Product">
+                      <div class="product-cell">
+                        <span class="product-monogram" aria-hidden="true">{{
+                          product.name.charAt(0).toUpperCase()
+                        }}</span>
+                        <div>
+                          <a class="product-name" [routerLink]="[baseRoute(), product.id]">{{
+                            product.name
+                          }}</a><small>{{ product.sku }}</small>
+                        </div>
+                      </div>
+                    </td>
+                    <td data-label="Organization">
+                      {{ product.brandName || 'No brand'
+                      }}<small class="field-hint">{{
+                        product.categoryName || 'Uncategorized'
+                      }}</small>
+                    </td>
+                    <td data-label="Price" class="price">
+                      {{ product.discountPrice ?? product.basePrice | number: '1.2-2' }}
+                      @if (product.discountPrice !== null) {
+                        <span class="old-price">{{ product.basePrice | number: '1.2-2' }}</span>
+                      }
+                    </td>
+                    <td data-label="Status">
+                      <div class="actions">
+                        <span
+                          class="badge"
+                          [class.active]="product.isActive"
+                          [class.deleted]="scope() === 'deleted'"
+                          >{{
+                            scope() === 'deleted'
+                              ? 'Deleted'
+                              : product.isActive
+                                ? 'Active'
+                                : 'Inactive'
+                          }}</span
+                        >
+                        @if (product.isFeatured) {
+                          <span class="badge featured">Featured</span>
+                        }
+                      </div>
+                    </td>
+                    <td data-label="Created">{{ product.createdAt | date: 'mediumDate' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <div class="empty-state">
+            <span class="empty-symbol" aria-hidden="true">▦</span>
+            <h2>No products found</h2>
+            <p>
+              {{
+                scope() === 'deleted'
+                  ? 'Deleted products will appear here. Try changing your filters.'
+                  : 'No products matched your query. Try simpler descriptive keywords (in English or Arabic) or clear your active filters.'
+              }}
+            </p>
+            <button type="button" class="button secondary" (click)="reset()">Clear filters</button>
+            @if (scope() === 'admin') {
+              <a class="button primary" routerLink="/products/new">Add product</a>
+            }
+          </div>
+        }
+        <div class="pagination">
+          <span
+            >Page {{ activeData.page }} of
+            {{ totalPages(activeData.totalCount, activeData.pageSize) }}</span
+          >
+          <div class="actions">
+            <button
+              type="button"
+              class="button secondary small"
+              [disabled]="activeData.page <= 1 || result.status === 'loading'"
+              (click)="changePage(activeData.page - 1)"
+            >
+              Previous</button
+            ><button
+              type="button"
+              class="button secondary small"
+              [disabled]="
+                activeData.page * activeData.pageSize >= activeData.totalCount ||
+                result.status === 'loading'
+              "
+              (click)="changePage(activeData.page + 1)"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      }
+    }
+  }
+</section>

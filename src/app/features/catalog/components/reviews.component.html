@@ -1,0 +1,149 @@
+<section id="reviews" class="panel section" aria-labelledby="reviews-title">
+  <div class="panel-heading">
+    <div>
+      <h2 id="reviews-title">Reviews</h2>
+      <p>
+        {{ product().reviewCount | number }} reviews · Average rating
+        {{ product().averageRating | number: '1.1-2' }} / 5
+      </p>
+    </div>
+    @if (session.scope() === 'admin') {
+      <button
+        type="button"
+        class="button secondary small"
+        [disabled]="session.blocked()"
+        (click)="open.set(!open())"
+      >
+        Add review
+      </button>
+    }
+  </div>
+  @if (session.scope() === 'admin' && open()) {
+    <div class="panel-body">
+      <div class="inline-editor">
+        <h3>Add review</h3>
+        <form [formGroup]="form" (ngSubmit)="add()">
+          <fieldset [disabled]="session.blocked()">
+            <legend class="sr-only">New review</legend>
+            <div class="form-grid">
+              <div class="field">
+                <label for="review-user">Author user ID *</label
+                ><input
+                  id="review-user"
+                  formControlName="userId"
+                  required
+                  [attr.aria-invalid]="form.controls.userId.touched && form.controls.userId.invalid"
+                  aria-describedby="review-user-error"
+                /><app-field-error id="review-user-error" [control]="form.controls.userId" />
+              </div>
+              <div class="field">
+                <label for="review-rating">Rating *</label
+                ><select id="review-rating" formControlName="rating">
+                  <option [ngValue]="5">5 — Excellent</option>
+                  <option [ngValue]="4">4 — Good</option>
+                  <option [ngValue]="3">3 — Average</option>
+                  <option [ngValue]="2">2 — Fair</option>
+                  <option [ngValue]="1">1 — Poor</option>
+                </select>
+              </div>
+              <div class="field span-full">
+                <label for="review-comment">Comment</label
+                ><textarea
+                  id="review-comment"
+                  formControlName="comment"
+                  maxlength="500"
+                  [attr.aria-invalid]="
+                    form.controls.comment.touched && form.controls.comment.invalid
+                  "
+                  aria-describedby="review-comment-error"
+                ></textarea
+                ><app-field-error
+                  id="review-comment-error"
+                  [control]="form.controls.comment"
+                /><span class="field-hint">Up to 500 characters.</span>
+              </div>
+            </div>
+            <div class="form-footer">
+              <button type="button" class="button secondary" (click)="open.set(false)">
+                Cancel</button
+              ><button type="submit" class="button primary" [disabled]="session.blocked()">
+                {{ session.busy() ? 'Saving…' : 'Create review' }}
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    </div>
+  }
+  @if (state(); as result) {
+    @switch (result.status) {
+      @case ('loading') {
+        <div class="loading" role="status">Loading reviews…</div>
+      }
+      @case ('error') {
+        <div class="panel-body"><app-api-error [error]="result.error" (retry)="reload()" /></div>
+      }
+      @case ('success') {
+        <ul class="item-list">
+          @for (review of result.data.reviews.items; track review.id) {
+            <li class="item-row">
+              <div class="item-top">
+                <div>
+                  <span class="review-rating">{{ review.rating }} / 5</span
+                  ><span class="field-hint"
+                    >{{ review.createdAt | date: 'medium' }}
+                    @if (review.userId !== null) {
+                      · {{ review.userId }}
+                    }
+                  </span>
+                </div>
+                @if (session.scope() === 'admin') {
+                  <button
+                    type="button"
+                    class="button danger-outline small"
+                    [disabled]="session.blocked()"
+                    (click)="remove(review)"
+                  >
+                    Remove review <span class="sr-only">{{ review.id }}</span>
+                  </button>
+                }
+              </div>
+              <p class="review-comment">{{ review.comment || 'No comment provided.' }}</p>
+            </li>
+          } @empty {
+            <li class="empty-state">
+              <h3>No reviews yet</h3>
+              <p>Reviews for this product will appear here.</p>
+            </li>
+          }
+        </ul>
+        <div class="pagination">
+          <span
+            >Page {{ result.data.reviews.page }} ·
+            {{ result.data.reviews.totalCount | number }} reviews</span
+          >
+          <div class="actions">
+            <button
+              type="button"
+              class="button secondary small"
+              [disabled]="result.data.reviews.page <= 1"
+              (click)="changePage(result.data.reviews.page - 1)"
+            >
+              Previous reviews</button
+            ><button
+              type="button"
+              class="button secondary small"
+              [disabled]="
+                result.data.reviews.page * result.data.reviews.pageSize >=
+                result.data.reviews.totalCount
+              "
+              (click)="changePage(result.data.reviews.page + 1)"
+            >
+              Next reviews
+            </button>
+          </div>
+        </div>
+      }
+    }
+  }
+</section>

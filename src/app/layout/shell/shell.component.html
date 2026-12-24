@@ -1,0 +1,87 @@
+<a class="skip-link" [routerLink]="[]" fragment="main" queryParamsHandling="preserve"
+  >Skip to content</a
+>
+@if (isAuthRoute()) {
+  <main #main id="main" tabindex="-1"><router-outlet /></main>
+} @else {
+  <div class="app-layout">
+    <aside class="sidebar">
+      <a class="brand" routerLink="/dashboard" aria-label="NorthStar operations home"
+        ><span class="brand-symbol" aria-hidden="true">✦</span
+        ><span>NorthStar<small>Admin operations</small></span></a
+      >
+      <button
+        class="menu-toggle button secondary"
+        type="button"
+        aria-controls="main-nav"
+        [attr.aria-expanded]="menuOpen()"
+        (click)="menuOpen.set(!menuOpen())"
+      >
+        Menu
+      </button>
+      <nav id="main-nav" aria-label="Main navigation" [class.mobile-open]="menuOpen()">
+        @for (group of visibleGroups(); track group.title) {
+          <div class="nav-group">
+            <span class="nav-group-label">{{ group.title }}</span>
+            @for (link of group.links; track link.path) {
+              <a
+                [routerLink]="link.path"
+                routerLinkActive="active"
+                [routerLinkActiveOptions]="{
+                  exact: link.path === '/inventory' || link.path === '/reports',
+                }"
+                ariaCurrentWhenActive="page"
+                ><span aria-hidden="true">{{ link.icon }}</span
+                >{{ link.label }}</a
+              >
+            }
+          </div>
+        }
+      </nav>
+      <div class="sidebar-footer">
+        <span class="small-compass" aria-hidden="true">✦</span>
+        <p>NorthStar Commerce<small>Operational control center</small></p>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="topbar-context">
+          <strong>Store operations</strong>
+          @if (auth.session(); as s) {
+            <span class="muted">· {{ s.displayName }}</span>
+            @for (role of s.roles; track role) {
+              <span class="role-chip">{{ role }}</span>
+            }
+          }
+        </div>
+        <div class="actions">
+          <button
+            type="button"
+            class="button secondary small"
+            (click)="toggleTheme()"
+            [attr.aria-pressed]="darkTheme()"
+          >
+            {{ darkTheme() ? 'Light theme' : 'Dark theme' }}
+          </button>
+          @if (auth.isAuthenticated()) {
+            <button type="button" class="button secondary small" (click)="auth.logout()">
+              Sign out
+            </button>
+          } @else {
+            <a class="button primary small" routerLink="/sign-in">Sign in</a>
+          }
+        </div>
+      </header>
+      <main #main id="main" tabindex="-1"><router-outlet /></main>
+      <footer class="workspace-footer">
+        NorthStar <span>E-commerce administrative operating system</span>
+      </footer>
+    </div>
+  </div>
+}
+@if (confirm.request()) {
+  <app-confirmation />
+}
+@if (auth.pendingStepUp()) {
+  <app-step-up-mfa />
+}
