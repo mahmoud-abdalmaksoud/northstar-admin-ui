@@ -5,31 +5,39 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
+    inputs:
+      upload_artifact:
+        description: 'Upload production build output as a workflow artifact'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify:
     name: Format, Typecheck, Lint, Test & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Check formatting
         run: npm run format:check
@@ -45,3 +53,54 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Validate production build output
+        shell: bash
+        run: |
+          set -euo pipefail
+          DIST_DIR="dist/north-star.ui/browser"
+
+          test -d "$DIST_DIR" || { echo "::error::Missing build output directory: $DIST_DIR"; exit 1; }
+          test -s "$DIST_DIR/index.html" || { echo "::error::Missing or empty index.html"; exit 1; }
+          test -s "$DIST_DIR/config.json" || { echo "::error::Missing or empty config.json"; exit 1; }
+          test -s "$DIST_DIR/favicon.ico" || { echo "::error::Missing or empty favicon.ico"; exit 1; }
+
+          grep -q '<app-root></app-root>' "$DIST_DIR/index.html" || {
+            echo "::error::index.html does not contain <app-root></app-root>"
+            exit 1
+          }
+
+          node -e '
+            const fs = require("fs");
+            const cfg = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            for (const key of ["apiBaseUrl", "baseUrl", "healthUrl"]) {
+              if (typeof cfg[key] !== "string" || !cfg[key]) {
+                throw new Error(`Invalid or missing config.json key: ${key}`);
+              }
+            }
+          ' "$DIST_DIR/config.json"
+
+          compgen -G "$DIST_DIR/main-*.js" >/dev/null || { echo "::error::Missing hashed main-*.js bundle"; exit 1; }
+          compgen -G "$DIST_DIR/polyfills-*.js" >/dev/null || { echo "::error::Missing hashed polyfills-*.js bundle"; exit 1; }
+          compgen -G "$DIST_DIR/styles-*.css" >/dev/null || { echo "::error::Missing hashed styles-*.css bundle"; exit 1; }
+
+          if find "$DIST_DIR" -type f -name '*.map' | grep -q .; then
+            echo "::error::Unexpected source map (*.map) files found in production build output"
+            exit 1
+          fi
+
+          if [ -d "$DIST_DIR/node_modules" ]; then
+            echo "::error::Unexpected node_modules directory found in build output"
+            exit 1
+          fi
+
+          echo "Production build output validated successfully ($(find "$DIST_DIR" -type f | wc -l) files)."
+
+      - name: Upload production build artifact
+        if: github.event_name == 'push' || github.event_name == 'pull_request' || inputs.upload_artifact == true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: northstar-ui-build-${{ github.sha }}
+          path: dist/north-star.ui/browser
+          if-no-files-found: error
+          retention-days: 7

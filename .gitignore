@@ -1,5 +1,6 @@
 # Compiled output
 /dist
+/dist-package
 /tmp
 /out-tsc
 /bazel-out

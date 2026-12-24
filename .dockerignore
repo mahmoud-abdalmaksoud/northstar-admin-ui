@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-package/
 .angular/
 .git/
 .github/
@@ -11,9 +12,13 @@ playwright-report/
 coverage/
 docs/
 e2e/
+scripts/
 *.log
+*.bak
 .env
 .env.*
+Dockerfile*
+docker-compose*
 README.md
 CONTRIBUTING.md
 SECURITY.md
