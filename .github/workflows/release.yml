@@ -140,6 +140,8 @@ jobs:
   ci:
     name: CI Validation
     needs: validate-release
+    permissions:
+      contents: read
     uses: ./.github/workflows/ci.yml
     with:
       upload_artifact: false
